@@ -49,7 +49,11 @@ class DetailScreen extends GetView<WorkDetailController> {
     }
     return ListView(
       children: [
-        _WorkHeader(work: work, onTagTap: openTagSearch),
+        _WorkHeader(
+          work: work,
+          onTagTap: openTagSearch,
+          onVoiceActorTap: openVoiceActorSearch,
+        ),
         _TrackList(
           workId: work.id,
           plan: controller.plan.value,
@@ -98,7 +102,7 @@ void openDetail(int workId) {
 
 /// 封面与作品信息。
 class _WorkHeader extends StatelessWidget {
-  const _WorkHeader({required this.work, this.onTagTap});
+  const _WorkHeader({required this.work, this.onTagTap, this.onVoiceActorTap});
 
   /// 横屏时封面与信息的宽度比例。
   static const int landscapeCoverFlex = 2;
@@ -108,6 +112,9 @@ class _WorkHeader extends StatelessWidget {
 
   /// 点标签时的回调，为空时标签不可点。
   final void Function(String tag)? onTagTap;
+
+  /// 点声优时的回调，为空时声优不可点。
+  final void Function(String voiceActor)? onVoiceActorTap;
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +151,7 @@ class _WorkHeader extends StatelessWidget {
   /// 标题、统计信息与标签。
   Widget _info(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final meta = _metaText(work);
+    final meta = _meta(context);
     final stats = _statsText(work);
     return ListTile(
       title: Text(work.title, style: textTheme.titleLarge),
@@ -156,10 +163,55 @@ class _WorkHeader extends StatelessWidget {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (meta.isNotEmpty) Text(meta, style: textTheme.bodySmall),
+          meta,
           if (stats.isNotEmpty) Text(stats, style: textTheme.bodySmall),
           if (work.tags.isNotEmpty) _tags(),
         ],
+      ),
+    );
+  }
+
+  /// 作品信息行，例如 `社团 · 2026-09-23 · 声优 · 有字幕 · 免费`。
+  ///
+  /// 声优名可点，点了按该声优搜索。
+  Widget _meta(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final style = textTheme.bodySmall;
+    final linkStyle = style?.copyWith(
+      color: Theme.of(context).colorScheme.primary,
+      decoration: TextDecoration.underline,
+    );
+    final groups = <List<InlineSpan>>[
+      if (work.circleName.isNotEmpty) [TextSpan(text: work.circleName)],
+      if (work.release.isNotEmpty) [TextSpan(text: work.release)],
+    ];
+    final voiceActors = <InlineSpan>[];
+    for (final va in work.vas) {
+      if (va.name.isEmpty) continue;
+      if (voiceActors.isNotEmpty) voiceActors.add(const TextSpan(text: '、'));
+      voiceActors.add(_voiceActor(va.name, linkStyle));
+    }
+    if (voiceActors.isNotEmpty) groups.add(voiceActors);
+    if (work.hasSubtitle) groups.add([const TextSpan(text: '有字幕')]);
+    groups.add([TextSpan(text: work.isFree ? '免费' : '¥${work.price}')]);
+    final children = <InlineSpan>[];
+    for (final group in groups) {
+      if (children.isNotEmpty) children.add(const TextSpan(text: ' · '));
+      children.addAll(group);
+    }
+    return Text.rich(TextSpan(children: children), style: style);
+  }
+
+  /// 声优名的片段，可点时给出手势。
+  InlineSpan _voiceActor(String name, TextStyle? style) {
+    if (onVoiceActorTap == null) return TextSpan(text: name, style: style);
+    // 用占位片段承载手势，语义与朗读都由里面的文字提供。
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.baseline,
+      baseline: TextBaseline.alphabetic,
+      child: GestureDetector(
+        onTap: () => onVoiceActorTap!(name),
+        child: Text(name, style: style),
       ),
     );
   }
@@ -291,17 +343,6 @@ class _TrackList extends StatelessWidget {
       onTap: () => onPlayIndex(row.queueIndex),
     );
   }
-}
-
-/// 一行作品信息，例如 `社团 · 2026-09-23 · 有字幕 · 免费`。
-String _metaText(Work work) {
-  return [
-    if (work.circleName.isNotEmpty) work.circleName,
-    if (work.release.isNotEmpty) work.release,
-    if (work.vas.isNotEmpty) work.vas.map((va) => va.name).join('、'),
-    if (work.hasSubtitle) '有字幕',
-    work.isFree ? '免费' : '¥${work.price}',
-  ].join(' · ');
 }
 
 /// 一行统计信息，例如 `★ 4.8（9 人） · 1200 次下载 · 12:34`。

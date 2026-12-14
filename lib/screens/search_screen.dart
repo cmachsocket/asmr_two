@@ -56,6 +56,21 @@ void openTagSearch(String tag, {SearchEntry? current}) {
   );
 }
 
+/// 按声优打开搜索页。
+///
+/// 推进外壳导航器，底部播放器与标签栏常驻；
+/// controller 的 tag 由搜索内容决定，不同声优各用各的状态。
+void openVoiceActorSearch(String voiceActor) {
+  final entry = SearchEntry(voiceActors: [voiceActor]);
+  Get.to<void>(
+    () => SearchPage(entry: entry),
+    binding: SearchScreenBinding(entry: entry),
+    arguments: entry,
+    id: DefaultValues.shellNavigatorId,
+    preventDuplicates: false,
+  );
+}
+
 /// 搜索页内容：搜索栏与结果。
 class SearchView extends GetView<SearchScreenController> {
   const SearchView({super.key, this.entry});

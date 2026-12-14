@@ -13,6 +13,7 @@ import 'package:asmr_two/widgets/asmr_card.dart';
 import 'package:asmr_two/widgets/bottom_player.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:just_audio/just_audio.dart';
@@ -279,6 +280,46 @@ void main() {
     expect(
       Uri.decodeComponent(adapter.requests.last.path),
       contains(r'$tag:ASMR$'),
+    );
+  });
+
+  testWidgets('点声优会打开该声优的搜索页', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await mockCoverImage(tester, mockCoverUrl);
+    await tester.pumpWidget(
+      shellApp(
+        home: const DetailScreen(workId: 1),
+        initialBinding: DetailScreenBinding(1),
+      ),
+    );
+    await tester.pumpAndSettle();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+
+    // 声优名在语义树里是可点的，朗读时读出名字
+    final link = find.ancestor(
+      of: find.text('测试声优'),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is GestureDetector && widget.onTap != null,
+      ),
+    );
+    final semantics = tester.getSemantics(link);
+    expect(semantics.label, contains('测试声优'));
+    expect(semantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+
+    await tester.tap(find.text('测试声优'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SearchPage), findsOneWidget);
+    expect(
+      Uri.decodeComponent(adapter.requests.last.path),
+      contains(r'$va:测试声优$'),
     );
   });
 
